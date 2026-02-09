@@ -1,0 +1,73 @@
+import { Routes, Route } from 'react-router';
+import { useEffect } from 'react';
+import PrivateRoute from './PrivateRoute';
+import Unauthorized from '@/pages/unauthorized/Unauthorized';
+import NotFound from '@/pages/notFound/NotFound';
+import HomePage from '@/pages/home/Home';
+import AdminDashboard from '@/pages/admin/AdminDashboard';
+import FrontChannelLogout from '@/auth/FrontChannelLogout';
+import { useAppSelector } from '@/app/hooks';
+import { useGlobalLogout } from '@/auth/useGlobalLogout';
+import { AppDispatch, RootState } from '@/app/store';
+import { fetchApplications } from '@/features/applications/applicationSlice';
+import AppLayout from '@/components/layout/app-layout';
+import Seo from '@/components/common/Seo';
+import { useAppName } from '@/hooks/useAppName';
+import TransferRequest from '@/pages/user/TransferRequest';
+import RequestRecieved from '@/pages/reporting/RequestRecieved';
+import TrackRequest from '@/pages/user/TrackRequest';
+import MutualRequest from '@/pages/user/MutualRequest';
+import { useAuth } from 'react-oidc-context';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchMasterData } from '@/features/masterData/masterSlice';
+
+const AppRoutes = () => {
+  const dispatch = useDispatch<AppDispatch>();
+  const { fullDescription, description } = useAppName();
+  const applications = useAppSelector((state: RootState) => state.applications.applications);
+  const { isAuthenticated } = useAuth();
+  const masterData = useSelector((state: RootState) => state.masterData.data);
+  useEffect(() => {
+    if (isAuthenticated && masterData?.employees?.length === 0) {
+      dispatch(fetchMasterData());
+    }
+  }, [masterData.employees, isAuthenticated]);
+  useGlobalLogout();
+  console.log(masterData, 'masterData');
+  useEffect(() => {
+    if (applications.length === 0) {
+      dispatch(fetchApplications());
+    }
+  }, [applications, dispatch]);
+
+  return (
+    <>
+      <Seo title={fullDescription} description={description} />
+      <Routes>
+        <Route path="/unauthorized" element={<Unauthorized />} />
+        <Route path="/logout-notification" element={<FrontChannelLogout />} />
+        <Route element={<AppLayout isAdmin={false} />}>
+          <Route element={<PrivateRoute allowedRoles={['user']} />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/transfer-request" element={<TransferRequest />} />
+            <Route path="/track-request" element={<TrackRequest />} />
+            <Route path="/mutual-request" element={<MutualRequest />} />
+          </Route>
+        </Route>
+        <Route element={<AppLayout isAdmin={true} />}>
+          <Route element={<PrivateRoute allowedRoles={['user']} />}>
+            <Route path="/reporting-request-recieved" element={<RequestRecieved />} />
+          </Route>
+        </Route>
+        <Route element={<AppLayout isAdmin={true} />}>
+          <Route element={<PrivateRoute allowedRoles={['admin', 'superAdmin']} />}>
+            <Route path="/admin-dashboard" element={<AdminDashboard />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
+  );
+};
+
+export default AppRoutes;
